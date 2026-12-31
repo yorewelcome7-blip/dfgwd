@@ -1,4 +1,5 @@
 import json
+import urllib.request
 import hashlib
 import os
 import re
@@ -195,6 +196,74 @@ class Api:
                 queue += [d["project_id"] for d in builds[0]["dependencies"]
                           if d["dependency_type"] == "required" and d.get("project_id")]
             return ""
+             def update_schoolvisuals(self, version):
+        try:
+            api_url = (
+                "https://api.github.com/repos/"
+                "yorewelcome7-blip/fdgdfg/releases/latest"
+            )
+
+            request = urllib.request.Request(
+                api_url,
+                headers={"User-Agent": "SchoolVisuals-Launcher"}
+            )
+
+            with urllib.request.urlopen(request, timeout=20) as response:
+                release = json.loads(response.read().decode("utf-8"))
+
+            assets = release.get("assets", [])
+
+            jars = [
+                asset for asset in assets
+                if asset["name"].lower().endswith(".jar")
+                and "sources" not in asset["name"].lower()
+                and "javadoc" not in asset["name"].lower()
+            ]
+
+            if not jars:
+                print("SchoolVisuals: JAR не найден в последнем релизе.")
+                return
+
+            # Если JAR несколько, выбираем файл с названием SchoolVisuals.
+            school_jars = [
+                asset for asset in jars
+                if "schoolvisuals" in asset["name"].lower()
+            ]
+
+            if len(school_jars) == 1:
+                asset = school_jars[0]
+            elif len(jars) == 1:
+                asset = jars[0]
+            else:
+                print("SchoolVisuals: найдено несколько JAR, нужна проверка.")
+                return
+
+            mods_dir = ROOT / "instances" / version.replace(" ", "-") / "mods"
+            mods_dir.mkdir(parents=True, exist_ok=True)
+
+            download_request = urllib.request.Request(
+                asset["browser_download_url"],
+                headers={"User-Agent": "SchoolVisuals-Launcher"}
+            )
+
+            with urllib.request.urlopen(download_request, timeout=60) as response:
+                jar_data = response.read()
+
+            new_jar = mods_dir / asset["name"]
+            temp_jar = mods_dir / (asset["name"] + ".tmp")
+            temp_jar.write_bytes(jar_data)
+
+            # Удаляем предыдущие версии только SchoolVisuals.
+            for old_jar in mods_dir.glob("*.jar"):
+                if "schoolvisuals" in old_jar.name.lower():
+                    old_jar.unlink()
+
+            temp_jar.replace(new_jar)
+
+            print(f"SchoolVisuals обновлён: {asset['name']}")
+
+        except Exception as error:
+            print(f"Не удалось обновить SchoolVisuals: {error}")
         except Exception as error:
             return f"Ошибка: {error}"
 
@@ -398,6 +467,8 @@ class Api:
                 launch_id = mll.mod_loader.get_mod_loader("fabric").install(number, ROOT, callback=callback, java=java)
 
             game_dir = ROOT / "instances" / version.replace(" ", "-")
+            if loader == "Fabric":
+    self.update_schoolvisuals(version)
             game_dir.mkdir(parents=True, exist_ok=True)
             options = {
                 "username": account["name"],
